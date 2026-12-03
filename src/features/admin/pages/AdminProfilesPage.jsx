@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowRight, CheckCircle2, Clock3, Copy, FileText, KeyRound, Search, ShieldAlert, ShieldCheck, Unlock, UserRoundCheck, UserX } from 'lucide-react'
-import { deactivateUserProfile, listUserProfiles, resetUserPassword, unlockUserProfile, updateUserProfile } from '../services/profileService'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock3, Copy, FileText, KeyRound, Search, ShieldAlert, ShieldCheck, Unlock, UserPlus, UserRoundCheck, UserX } from 'lucide-react'
+import { createInstitutionalUser, deactivateUserProfile, listUserProfiles, resetUserPassword, unlockUserProfile, updateUserProfile } from '../services/profileService'
 import { listAssetResponsibilityFlags } from '../services/infrastructureService'
 import { assignUserRole, listRoles } from '../services/rolesService'
 import {
@@ -9,6 +9,7 @@ import {
   reactivateUserAccount,
 } from '../../reservations/services/reservationsService'
 import { hasAnyPermission } from '../../../shared/lib/permissions'
+import { buildInstitutionalUserPayload, canCreateInstitutionalUser as hasCreateInstitutionalUserAccess } from '../lib/institutionalUser'
 import ConfirmModal from '../../../shared/components/ConfirmModal'
 import WorkflowDialog from '../../../shared/components/WorkflowDialog'
 import './AdminProfilesPage.css'
@@ -25,6 +26,10 @@ const defaultForm = {
 const defaultReactivationForm = {
   lift_reason: 'Situacion regularizada y bloqueo levantado por administracion.',
   resolution_notes: '',
+}
+const defaultNewInstitutionalUser = {
+  name: '', profile_type: 'student', first_name: '', paternal_surname: '',
+  maternal_surname: '', username: '', phone: '', faculty: '', career: '', campus: '',
 }
 
 
@@ -152,31 +157,40 @@ function AdminProfilesPage({ user }) {
   const [detailTab, setDetailTab] = useState('profile')
   const [temporaryPassword, setTemporaryPassword] = useState('')
   const [securityActionPending, setSecurityActionPending] = useState(false)
+  const [createDialogOpen, setCreateDialogOpen] = useState(false)
+  const [newInstitutionalUser, setNewInstitutionalUser] = useState(defaultNewInstitutionalUser)
+  const [createdTemporaryPassword, setCreatedTemporaryPassword] = useState('')
+  const [createUserError, setCreateUserError] = useState('')
+  const [createUserMessage, setCreateUserMessage] = useState('')
+  const [creatingUser, setCreatingUser] = useState(false)
+  const [createUserCompleted, setCreateUserCompleted] = useState(false)
 
   const canModify = hasAnyPermission(user, ['modificar_usuarios'])
+  const canViewProfiles = hasAnyPermission(user, ['consultar_usuarios'])
   const canAssign = hasAnyPermission(user, ['asignar_roles'])
   const canManage = canModify || canAssign
   const canUnlockSecurity = hasAnyPermission(user, ['desbloquear_usuarios'])
   const canManagePenalties = hasAnyPermission(user, ['gestionar_penalizaciones'])
   const canResetPassword = hasAnyPermission(user, ['reiniciar_credenciales'])
   const canDeactivate = hasAnyPermission(user, ['dar_baja_usuarios'])
+  const canCreateInstitutionalUser = hasCreateInstitutionalUserAccess(user)
 
   const resetFeedback = () => {
     setError('')
     setMessage('')
   }
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true)
     try {
       const [profileResult, roleResult, flagResult, penaltyResult] = await Promise.allSettled([
-        listUserProfiles(),
+        canViewProfiles ? listUserProfiles() : Promise.resolve([]),
         canAssign || hasAnyPermission(user, ['consultar_roles', 'gestionar_roles']) ? listRoles() : Promise.resolve([]),
         hasAnyPermission(user, ['gestionar_mantenimiento', 'consultar_directorio_operativo']) ? listAssetResponsibilityFlags() : Promise.resolve([]),
         canManagePenalties || hasAnyPermission(user, ['consultar_usuarios']) ? listPenalties({ active_only: true }) : Promise.resolve({ items: [] }),
       ])
 
-      if (profileResult.status !== 'fulfilled' || roleResult.status !== 'fulfilled') {
+      if ((canViewProfiles && profileResult.status !== 'fulfilled') || roleResult.status !== 'fulfilled') {
         throw new Error('No se pudieron cargar los perfiles')
       }
 
@@ -202,11 +216,11 @@ function AdminProfilesPage({ user }) {
     } finally {
       setLoading(false)
     }
-  }
+  }, [canAssign, canManagePenalties, canViewProfiles, user])
 
   useEffect(() => {
     loadData()
-  }, [])
+  }, [loadData])
 
   const flagsByEmail = useMemo(
     () => Object.fromEntries(responsibilityFlags.map((flag) => [normalizeEmail(flag.borrower_email), flag])),
@@ -488,6 +502,37 @@ function AdminProfilesPage({ user }) {
     })
   }
 
+  const closeCreateUserDialog = () => {
+    setCreateDialogOpen(false)
+    setNewInstitutionalUser(defaultNewInstitutionalUser)
+    setCreatedTemporaryPassword('')
+    setCreateUserError('')
+    setCreateUserMessage('')
+    setCreateUserCompleted(false)
+  }
+
+  const handleCreateInstitutionalUser = async (event) => {
+    event.preventDefault()
+    if (!canCreateInstitutionalUser || creatingUser) return
+    setCreateUserError('')
+    setCreateUserMessage('')
+    setCreatingUser(true)
+    try {
+      const payload = buildInstitutionalUserPayload(newInstitutionalUser)
+      const result = await createInstitutionalUser(payload)
+      setCreatedTemporaryPassword(String(result?.temporary_password || ''))
+      setCreateUserCompleted(true)
+      setCreateUserMessage(result?.temporary_password
+        ? 'Cuenta creada. La contraseña temporal se muestra una sola vez en esta confirmación.'
+        : 'Cuenta institucional creada correctamente.')
+      await loadData()
+    } catch (requestError) {
+      setCreateUserError(requestError.message || 'No se pudo crear la cuenta institucional.')
+    } finally {
+      setCreatingUser(false)
+    }
+  }
+
   return (
     <section className="profiles-page" aria-label="Gestion de perfiles y reactivacion de cuentas">
       {confirmModal ? (
@@ -514,12 +559,50 @@ function AdminProfilesPage({ user }) {
           <div><span>Bloqueados</span><strong>{summary.blocked}</strong></div>
           <div><span>Danos abiertos</span><strong>{summary.flagged}</strong></div>
         </div>
+        {canCreateInstitutionalUser ? <button type="button" className="profiles-primary profiles-create-action" onClick={() => setCreateDialogOpen(true)}><UserPlus size={16} /> Crear cuenta</button> : null}
       </header>
 
       {message ? <p className="profiles-alert success">{message}</p> : null}
       {error ? <p className="profiles-alert error">{error}</p> : null}
+      {createDialogOpen ? <WorkflowDialog
+        title={createUserCompleted ? 'Cuenta creada' : 'Alta de cuenta institucional'}
+        description={createUserCompleted
+          ? 'Entrega la contraseña temporal de forma segura. No se volverá a mostrar después de cerrar esta confirmación.'
+          : 'Registra la identidad institucional. El usuario deberá cambiar la contraseña temporal al ingresar por primera vez.'}
+        eyebrow="Administrador de Accesos"
+        icon={createdTemporaryPassword ? KeyRound : UserPlus}
+        onClose={closeCreateUserDialog}
+        busy={creatingUser}
+        footer={createUserCompleted
+          ? <><button type="button" className="profiles-ghost" onClick={closeCreateUserDialog}>Cerrar y borrar contraseña</button><button type="button" className="profiles-primary" onClick={async () => {
+            try { await navigator.clipboard.writeText(createdTemporaryPassword); setCreateUserMessage('Contraseña copiada. Entrégala mediante un canal seguro.') }
+            catch { setCreateUserError('No se pudo copiar. Comparte la contraseña únicamente mediante un canal seguro.') }
+          }}><Copy size={15} /> Copiar contraseña</button></>
+          : <><button type="button" className="profiles-ghost" onClick={closeCreateUserDialog} disabled={creatingUser}>Cancelar</button><button form="create-institutional-user" type="submit" className="profiles-primary" disabled={creatingUser}>{creatingUser ? 'Creando…' : 'Crear cuenta'}<UserPlus size={15} /></button></>}
+      >
+        {createUserError ? <p className="workflow-dialog-error" role="alert">{createUserError}</p> : null}
+        {createUserMessage ? <p className="profiles-dialog-success" role="status">{createUserMessage}</p> : null}
+        {createdTemporaryPassword ? <div className="profiles-credential-box"><span>Contraseña temporal · visible solo en esta confirmación</span><code>{createdTemporaryPassword}</code><p>Entrégala de forma segura. No la guardes en notas, mensajes sin protección ni sistemas compartidos. El primer ingreso exige cambiarla.</p></div> : null}
+        {!createUserCompleted ? <form id="create-institutional-user" className="profiles-form profiles-create-form" onSubmit={handleCreateInstitutionalUser}>
+          <section className="profiles-form-section"><span className="profiles-form-section-label">Identidad institucional</span><div className="profiles-form-grid">
+            <label><span>Nombre completo</span><input required maxLength={160} value={newInstitutionalUser.name} onChange={(event) => setNewInstitutionalUser((current) => ({ ...current, name: event.target.value }))} /></label>
+            <label><span>Tipo de perfil</span><select value={newInstitutionalUser.profile_type} onChange={(event) => setNewInstitutionalUser((current) => ({ ...current, profile_type: event.target.value }))}><option value="student">Estudiante</option><option value="teacher">Docente</option></select></label>
+            <label><span>Nombres</span><input required value={newInstitutionalUser.first_name} onChange={(event) => setNewInstitutionalUser((current) => ({ ...current, first_name: event.target.value }))} /></label>
+            <label><span>Apellido paterno</span><input required value={newInstitutionalUser.paternal_surname} onChange={(event) => setNewInstitutionalUser((current) => ({ ...current, paternal_surname: event.target.value }))} /></label>
+            <label><span>Apellido materno</span><input required value={newInstitutionalUser.maternal_surname} onChange={(event) => setNewInstitutionalUser((current) => ({ ...current, maternal_surname: event.target.value }))} /></label>
+            <label><span>Correo institucional (opcional)</span><input type="email" autoComplete="email" value={newInstitutionalUser.username} onChange={(event) => setNewInstitutionalUser((current) => ({ ...current, username: event.target.value }))} /><small className="profiles-field-help">Si se indica, el backend valida el dominio institucional.</small></label>
+          </div></section>
+          <section className="profiles-form-section"><span className="profiles-form-section-label">Datos académicos opcionales</span><div className="profiles-form-grid">
+            <label><span>Teléfono</span><input type="tel" autoComplete="tel" value={newInstitutionalUser.phone} onChange={(event) => setNewInstitutionalUser((current) => ({ ...current, phone: event.target.value }))} /></label>
+            <label><span>Facultad</span><input value={newInstitutionalUser.faculty} onChange={(event) => setNewInstitutionalUser((current) => ({ ...current, faculty: event.target.value }))} /></label>
+            <label><span>Carrera</span><input value={newInstitutionalUser.career} onChange={(event) => setNewInstitutionalUser((current) => ({ ...current, career: event.target.value }))} /></label>
+            <label><span>Campus</span><input value={newInstitutionalUser.campus} onChange={(event) => setNewInstitutionalUser((current) => ({ ...current, campus: event.target.value }))} /></label>
+          </div></section>
+        </form> : null}
+      </WorkflowDialog> : null}
 
       <div className="profiles-grid">
+        {canViewProfiles ? <>
         <section className="profiles-card profiles-directory-card">
           <div className="profiles-card-head">
             <div>
@@ -633,6 +716,7 @@ function AdminProfilesPage({ user }) {
             </div>
           )}
         </section>
+        </> : <section className="profiles-card"><p className="profiles-empty">Tu permiso permite dar de alta cuentas institucionales; el directorio requiere un permiso de consulta independiente.</p></section>}
 
           {editingUser ? <WorkflowDialog title="Expediente de usuario" description="Consulta y administra la información de esta cuenta." eyebrow="Directorio institucional" icon={FileText} wide onClose={cancelEdit} busy={securityActionPending} footer={<><button type="button" className="profiles-ghost" onClick={cancelEdit} disabled={securityActionPending}>Cerrar expediente</button>{detailTab === 'profile' && (canManage || canUnlockSecurity || canDeactivate) ? <button form="profile-panel" type="submit" className="profiles-primary" disabled={securityActionPending}>{securityActionPending ? 'Guardando...' : 'Guardar cambios'}<CheckCircle2 size={16} /></button> : null}</>}>
             <div className="profiles-detail-shell">

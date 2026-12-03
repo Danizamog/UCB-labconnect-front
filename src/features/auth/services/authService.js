@@ -1,4 +1,5 @@
 import { getAuthToken } from '../../../shared/utils/storage'
+import { recordSecurityAuditEvent } from '../../../shared/lib/securityAuditLog'
 
 const gatewayBase = (import.meta.env.VITE_GATEWAY_API_BASE_URL || 'http://localhost:8000/api/v1').replace(/\/$/, '')
 const apiBase = gatewayBase.endsWith('/v1') ? gatewayBase.slice(0, -3) : gatewayBase
@@ -119,14 +120,29 @@ export async function signIn(credentials) {
     const data = await response.json().catch(() => ({}))
 
     if (!response.ok) {
+      recordSecurityAuditEvent({
+        category: 'security',
+        action: 'login',
+        result: 'failed',
+        target: credentials.email?.trim().toLowerCase() || null,
+        detail: data?.detail || 'Authentication rejected',
+      })
       return {
         success: false,
         message: data?.detail || 'No se pudo iniciar sesion',
       }
     }
 
-    return persistAuthResponse(data)
+    const persisted = persistAuthResponse(data)
+    recordSecurityAuditEvent({
+      category: 'security',
+      action: 'login',
+      result: persisted.success ? 'success' : 'failed',
+      target: credentials.email?.trim().toLowerCase() || null,
+    })
+    return persisted
   } catch {
+    recordSecurityAuditEvent({ category: 'security', action: 'login', result: 'failed', target: credentials.email?.trim().toLowerCase() || null, detail: 'Connection error' })
     return {
       success: false,
       message: 'Error de conexion al autenticarse',
@@ -210,14 +226,18 @@ export async function signInWithInstitutionalSSO(credential) {
     const data = await response.json().catch(() => ({}))
 
     if (!response.ok) {
+      recordSecurityAuditEvent({ category: 'security', action: 'institutional_login', result: 'failed', detail: data?.detail || 'SSO authentication rejected' })
       return {
         success: false,
         message: data?.detail || 'No se pudo iniciar sesion con la cuenta institucional',
       }
     }
 
-    return persistAuthResponse(data)
+    const persisted = persistAuthResponse(data)
+    recordSecurityAuditEvent({ category: 'security', action: 'institutional_login', result: persisted.success ? 'success' : 'failed' })
+    return persisted
   } catch {
+    recordSecurityAuditEvent({ category: 'security', action: 'institutional_login', result: 'failed', detail: 'Connection error' })
     return {
       success: false,
       message: 'Error de conexion al autenticarse con la cuenta institucional',
@@ -274,6 +294,7 @@ export async function validateSession() {
       if (!response.ok) {
         const shouldLogout = response.status === 401
         if (shouldLogout) {
+          recordSecurityAuditEvent({ category: 'security', action: 'session_validate', result: 'failed', detail: 'Session expired or unauthorized' })
           clearStoredSession()
         }
 
@@ -322,6 +343,7 @@ export async function validateSession() {
 export async function revokeSession(token = getAuthToken()) {
   if (!token) return
   try {
+    recordSecurityAuditEvent({ category: 'security', action: 'session_revoke', result: 'recorded' })
     await fetch(AUTH_LOGOUT_ENDPOINT, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, keepalive: true })
   } catch {
     // El cierre local siempre debe completarse aunque el servidor no responda.

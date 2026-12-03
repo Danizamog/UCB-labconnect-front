@@ -1,0 +1,60 @@
+name: OWASP ZAP security scan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+      - name: Start production preview
+        run: npm run preview -- --host 127.0.0.1 --port 3000 > preview.log 2>&1 &
+
+      - name: Wait for the application
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:3000/ >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Run OWASP ZAP baseline scan
+        run: |
+          mkdir -p reports
+          docker run --network host --rm \
+            -v "${{ github.workspace }}:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://127.0.0.1:3000 \
+            -r zap-report.html -w zap-report.md -J zap-report.json -I
+        continue-on-error: true
+
+      - name: Summarize ZAP findings
+        run: npm run security:zap
+
+      - name: Build evidence manifest
+        if: always()
+        run: npm run security:evidence
+
+      - name: Upload security evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-zap-evidence-${{ github.run_id }}
+          path: reports/
+          if-no-files-found: error

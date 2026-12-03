@@ -35,8 +35,14 @@ export function securityDay(value) {
   const part = (type) => parts.find((item) => item.type === type)?.value
   return `${part('year')}-${part('month')}-${part('day')}`
 }
-export const humanReason = (value) => REASONS[value] || value || 'No se registró un motivo adicional.'
-export const eventLabel = (record) => EVENT_LABELS[record.action] || ROLE_ACTIONS[record.action] || record.title || 'Actividad registrada'
+export function safeAuditText(value) {
+  return String(value || '')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [oculto]')
+    .replace(/\b[A-Fa-f0-9]{64}\b/g, '[hash SHA-256 oculto]')
+    .replace(/((?:password|contraseña|temporary_password|temporary password|token|secret|credential|authorization)(?:\s*["']?\s*[:=]\s*["']?))[^,\s;"']+/gi, '$1[oculto]')
+}
+export const humanReason = (value) => safeAuditText(REASONS[value] || value || 'No se registró un motivo adicional.')
+export const eventLabel = (record) => safeAuditText(EVENT_LABELS[record.action] || ROLE_ACTIONS[record.action] || record.title || 'Actividad registrada')
 export const readablePermission = (value) => String(value || '').replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase())
 export function eventResult(record) {
   if (/(?:^|\.)(?:blocked|locked)$/.test(record.action || '')) return { label: 'Bloqueado', tone: 'danger', value: 'blocked' }

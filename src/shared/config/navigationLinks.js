@@ -4,7 +4,9 @@ export const APP_ROOT_PATH = '/app'
 export const SECURITY_VIEW_PERMISSIONS = [
   'consultar_auditoria_seguridad', 'consultar_eventos_autenticacion', 'consultar_sesiones_usuarios',
   'consultar_incidentes_seguridad', 'revisar_accesos_rbac', 'exportar_reportes_seguridad',
-  'gestionar_roles', 'asignar_roles',
+  'gestionar_roles', 'asignar_roles', 'consultar_riesgos_seguridad', 'consultar_matriz_riesgos',
+  'gestionar_riesgos_seguridad', 'gestionar_matriz_riesgos', 'consultar_escaneos_vulnerabilidades',
+  'registrar_escaneos_vulnerabilidades', 'gestionar_incidentes_seguridad', 'registrar_incidentes_seguridad',
 ]
 export const USER_ACCOUNT_PERMISSIONS = [
   'consultar_usuarios',
@@ -12,6 +14,7 @@ export const USER_ACCOUNT_PERMISSIONS = [
   'dar_baja_usuarios',
   'desbloquear_usuarios',
   'reiniciar_credenciales',
+  'crear_usuarios',
 ]
 
 export const NAVIGATION_LINKS = [

@@ -152,7 +152,6 @@ function AdminMaterialesPage({ user }) {
     } finally {
       setLoading(false)
     }
-
     await fetchReportData()
     await fetchUsageReportData()
 
@@ -284,6 +283,7 @@ function AdminMaterialesPage({ user }) {
     [labs],
   )
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadData() }, [])
 
   useEffect(() => {

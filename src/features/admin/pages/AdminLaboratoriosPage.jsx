@@ -109,6 +109,7 @@ function AdminLaboratoriosPage({ user }) {
     setPage(1)
   }, [debouncedSearch, labsPerPage])
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     loadLabs({ page, perPage: labsPerPage, search: debouncedSearch })
   }, [page, labsPerPage, debouncedSearch])

@@ -62,7 +62,18 @@ async function request(url, options = {}) {
   const data = await parseJson(response, null)
 
   if (!response.ok) {
-    throw new Error(data?.detail || `Error ${response.status}`)
+    const statusMessages = {
+      401: 'Tu sesión venció. Inicia sesión nuevamente.',
+      403: 'No tienes permiso para crear usuarios.',
+      405: 'El backend no habilita esta operación.',
+      409: 'Ya existe una cuenta con esos datos.',
+      422: 'Revisa los datos ingresados; el servidor rechazó el formulario.',
+      503: 'El servicio de cuentas no está disponible temporalmente.',
+    }
+    const detail = Array.isArray(data?.detail)
+      ? data.detail.map((item) => item.msg || item.message || String(item)).join(' ')
+      : data?.detail
+    throw new Error(detail || statusMessages[response.status] || `Error ${response.status}`)
   }
 
     if (canCache) {
@@ -96,6 +107,16 @@ export async function listUserProfiles() {
     result.push(...rows)
     if (rows.length < 200) return result
   }
+}
+
+export function createInstitutionalUser(payload) {
+  return request(`${gatewayBase}/users/`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }).then((data) => {
+    clearProfilesCache()
+    return data
+  })
 }
 
 export function updateUserProfile(userId, payload) {
