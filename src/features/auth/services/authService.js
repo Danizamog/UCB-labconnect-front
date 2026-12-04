@@ -8,6 +8,7 @@ const AUTH_INSTITUTIONAL_ENDPOINT = `${apiBase}/auth/institutional`
 const AUTH_INSTITUTIONAL_CONFIG_ENDPOINT = `${apiBase}/auth/institutional/config`
 const AUTH_VALIDATE_ENDPOINT = `${apiBase}/auth/validate`
 const AUTH_LOGOUT_ENDPOINT = `${apiBase}/auth/logout`
+const AUTH_REGISTER_ENDPOINT = `${apiBase}/auth/register`
 
 const FRONTEND_GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim()
 const SESSION_VALIDATE_CACHE_TTL_MS = 1000
@@ -146,6 +147,34 @@ export async function signIn(credentials) {
     return {
       success: false,
       message: 'Error de conexion al autenticarse',
+    }
+  }
+}
+
+export async function registerAccount(payload) {
+  try {
+    const response = await fetch(AUTH_REGISTER_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+
+    const data = await response.json().catch(() => ({}))
+
+    if (!response.ok) {
+      return {
+        success: false,
+        message: typeof data?.detail === 'string' ? data.detail : 'No se pudo completar el registro',
+      }
+    }
+
+    return persistAuthResponse(data)
+  } catch {
+    return {
+      success: false,
+      message: 'Error de conexion al registrarse',
     }
   }
 }

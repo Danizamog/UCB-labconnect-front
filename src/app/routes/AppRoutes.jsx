@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import LoginView from '../../features/auth/pages/LoginView'
 import HomeView from '../../features/home/pages/HomeView'
+import PasswordExpiryNotice from '../../features/account/components/PasswordExpiryNotice'
+import '../../features/account/components/PasswordExpiryNotice.css'
 const MyAccountPage = lazy(() => import('../../features/account/pages/MyAccountPage'))
 import { APP_ROOT_PATH, LOGIN_PATH, normalizePath } from '../../shared/config/navigationLinks'
 
@@ -45,7 +47,7 @@ function updateBrowserPath(nextPath, { replace = false } = {}) {
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
-function AppRoutes({ isAuthenticated, user, onLogin, onInstitutionalLogin, onRefreshSession, onLogout }) {
+function AppRoutes({ isAuthenticated, user, onLogin, onRegister, onRefreshSession, onLogout }) {
   const [currentPath, setCurrentPath] = useState(getCurrentPath)
   const [currentHash, setCurrentHash] = useState(getCurrentHash)
 
@@ -96,7 +98,7 @@ function AppRoutes({ isAuthenticated, user, onLogin, onInstitutionalLogin, onRef
   }
 
   if (!isAuthenticated) {
-    return <LoginView onLogin={onLogin} onInstitutionalLogin={onInstitutionalLogin} />
+    return <LoginView onLogin={onLogin} onRegister={onRegister} />
   }
 
   if (user?.must_change_password) {
@@ -104,14 +106,17 @@ function AppRoutes({ isAuthenticated, user, onLogin, onInstitutionalLogin, onRef
   }
 
   return (
-    <HomeView
-      user={user}
-      currentPath={currentPath}
-      currentHash={currentHash}
-      onNavigate={handleNavigate}
-      onRefreshSession={onRefreshSession}
-      onLogout={handleLogout}
-    />
+    <>
+      <PasswordExpiryNotice user={user} onGoToAccount={() => handleNavigate('/app/mi-cuenta')} />
+      <HomeView
+        user={user}
+        currentPath={currentPath}
+        currentHash={currentHash}
+        onNavigate={handleNavigate}
+        onRefreshSession={onRefreshSession}
+        onLogout={handleLogout}
+      />
+    </>
   )
 }
 

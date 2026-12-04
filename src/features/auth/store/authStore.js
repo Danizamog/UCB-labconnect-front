@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { clearStoredSession, revokeSession, signIn, signInWithInstitutionalSSO, validateSession } from '../services/authService'
+import { clearStoredSession, registerAccount, revokeSession, signIn, signInWithInstitutionalSSO, validateSession } from '../services/authService'
 import { getAuthToken } from '../../../shared/utils/storage'
 
 const SESSION_REFRESH_COOLDOWN_MS = 15000
@@ -50,6 +50,16 @@ export function useAuthStore() {
 
   const loginWithInstitutionalSSO = async (credential) => {
     const response = await signInWithInstitutionalSSO(credential)
+
+    if (response.success) {
+      applyAuthenticatedUser(response.user || null)
+    }
+
+    return response
+  }
+
+  const register = async (payload) => {
+    const response = await registerAccount(payload)
 
     if (response.success) {
       applyAuthenticatedUser(response.user || null)
@@ -133,6 +143,7 @@ export function useAuthStore() {
     isAuthenticated,
     user,
     login,
+    register,
     loginWithInstitutionalSSO,
     refreshSession,
     logout,

@@ -1,54 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Eye, EyeOff, Lock, LogIn, User } from 'lucide-react'
 import ucbEscudoLogo from '../../../assets/branding/ucb-san-pablo-escudo.png'
-import { getInstitutionalSSOConfig, getLoginCaptchaConfig } from '../services/authService'
+import { getLoginCaptchaConfig } from '../services/authService'
 import RecaptchaCheckbox from '../components/RecaptchaCheckbox'
+import RegisterForm from '../components/RegisterForm'
+import AuthField from '../components/AuthField'
 import './LoginView.css'
-
-const GOOGLE_SCRIPT_SRC = 'https://accounts.google.com/gsi/client'
-const GOOGLE_PROVIDERS = new Set(['google_oidc', 'google'])
-const ALLOW_GOOGLE_ON_LOCALHOST = String(import.meta.env.VITE_ENABLE_GOOGLE_ON_LOCALHOST || '').trim().toLowerCase() === 'true'
 
 const MIN_USERNAME_LENGTH = 3
 const MIN_PASSWORD_LENGTH = 12
 const MAX_PASSWORD_LENGTH = 128
 
-function isLocalOrigin() {
-  if (typeof window === 'undefined') return false
-  return ['localhost', '127.0.0.1'].includes(window.location.hostname)
-}
-
-function loadGoogleScript() {
-  return new Promise((resolve, reject) => {
-    if (window.google?.accounts?.id) {
-      resolve(window.google)
-      return
-    }
-
-    const existingScript = document.querySelector(`script[src="${GOOGLE_SCRIPT_SRC}"]`)
-    if (existingScript) {
-      existingScript.addEventListener('load', () => resolve(window.google), { once: true })
-      existingScript.addEventListener('error', () => reject(new Error('No se pudo cargar Google')), { once: true })
-      return
-    }
-
-    const script = document.createElement('script')
-    script.src = GOOGLE_SCRIPT_SRC
-    script.async = true
-    script.defer = true
-    script.onload = () => resolve(window.google)
-    script.onerror = () => reject(new Error('No se pudo cargar Google'))
-    document.head.appendChild(script)
-  })
-}
-
-function LoginView({ onLogin, onInstitutionalLogin }) {
-  const [activeMode, setActiveMode] = useState('google')
-  const [institutionalError, setInstitutionalError] = useState('')
+function LoginView({ onLogin, onRegister }) {
+  const [activeMode, setActiveMode] = useState('credentials')
   const [credentialsError, setCredentialsError] = useState('')
   const [credentialsSubmitting, setCredentialsSubmitting] = useState(false)
-  const [institutionalReady, setInstitutionalReady] = useState(false)
-  const [institutionalConfig, setInstitutionalConfig] = useState(null)
-  const [institutionalConfigLoading, setInstitutionalConfigLoading] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
   const [touched, setTouched] = useState({ username: false, password: false })
   const [credentials, setCredentials] = useState({ username: '', password: '' })
@@ -58,14 +24,6 @@ function LoginView({ onLogin, onInstitutionalLogin }) {
   const [captchaConfigRetry, setCaptchaConfigRetry] = useState(0)
   const [captchaToken, setCaptchaToken] = useState('')
   const [captchaResetKey, setCaptchaResetKey] = useState(0)
-  const googleButtonRef = useRef(null)
-  const institutionalLoginRef = useRef(onInstitutionalLogin)
-  const initializedGoogleClientIdRef = useRef('')
-  const showLocalGoogleHint = isLocalOrigin() && !ALLOW_GOOGLE_ON_LOCALHOST
-
-  useEffect(() => {
-    institutionalLoginRef.current = onInstitutionalLogin
-  }, [onInstitutionalLogin])
 
   useEffect(() => {
     let cancelled = false
@@ -74,85 +32,6 @@ function LoginView({ onLogin, onInstitutionalLogin }) {
       .finally(() => { if (!cancelled) setCaptchaConfigLoading(false) })
     return () => { cancelled = true }
   }, [captchaConfigRetry])
-
-  useEffect(() => {
-    let isMounted = true
-
-    getInstitutionalSSOConfig().then((response) => {
-      if (!isMounted) return
-
-      if (!response?.success) {
-        setInstitutionalConfig({ enabled: false })
-        setInstitutionalError(response?.message || 'No se pudo cargar el acceso institucional')
-        setInstitutionalConfigLoading(false)
-        return
-      }
-
-      setInstitutionalConfig(response.config || { enabled: false })
-      setInstitutionalError('')
-      setInstitutionalConfigLoading(false)
-    })
-
-    return () => {
-      isMounted = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let isCancelled = false
-
-    if (activeMode !== 'google') return undefined
-    if (
-      !institutionalConfig?.enabled ||
-      !GOOGLE_PROVIDERS.has(institutionalConfig.provider) ||
-      !institutionalConfig.client_id ||
-      !googleButtonRef.current
-    ) return undefined
-
-    loadGoogleScript()
-      .then(() => {
-        if (isCancelled || !window.google?.accounts?.id || !googleButtonRef.current) return
-
-        if (initializedGoogleClientIdRef.current !== institutionalConfig.client_id) {
-          window.google.accounts.id.initialize({
-            client_id: institutionalConfig.client_id,
-            callback: async (response) => {
-              if (!response?.credential) {
-                setInstitutionalError('El proveedor institucional no devolvio una credencial valida')
-                return
-              }
-
-              setInstitutionalError('')
-              const loginResponse = await institutionalLoginRef.current?.(response.credential)
-              if (!loginResponse?.success) {
-                setInstitutionalError(loginResponse?.message || 'No se pudo iniciar sesion con la cuenta institucional')
-              }
-            },
-            auto_select: false,
-            cancel_on_tap_outside: true,
-          })
-          initializedGoogleClientIdRef.current = institutionalConfig.client_id
-        }
-
-        googleButtonRef.current.innerHTML = ''
-        window.google.accounts.id.renderButton(googleButtonRef.current, {
-          theme: 'outline',
-          size: 'large',
-          shape: 'rectangular',
-          text: 'signin_with',
-          width: googleButtonRef.current.offsetWidth || 360,
-        })
-        setInstitutionalReady(true)
-      })
-      .catch(() => {
-        if (!isCancelled) setInstitutionalError('No se pudo cargar el acceso institucional')
-      })
-
-    return () => {
-      isCancelled = true
-      if (window.google?.accounts?.id) window.google.accounts.id.cancel()
-    }
-  }, [activeMode, institutionalConfig])
 
   const credentialsTabEnabled = useMemo(() => typeof onLogin === 'function', [onLogin])
   const usernameValid = credentials.username.trim().length >= MIN_USERNAME_LENGTH
@@ -167,16 +46,18 @@ function LoginView({ onLogin, onInstitutionalLogin }) {
   const captchaBlocked = captchaConfigLoading || Boolean(captchaConfigError) || !captchaConfig
     || (captchaRequired && (!captchaConfig.configured || !captchaConfig.site_key || !captchaToken))
 
+  const fieldState = (isTouched, isValid) => (isTouched ? (isValid ? 'is-valid' : 'is-invalid') : '')
+
   const getUsernameHint = () => {
     if (!touched.username || credentials.username.trim() === '') return null
-    if (!usernameValid) return { text: `Minimo ${MIN_USERNAME_LENGTH} caracteres`, type: 'error' }
-    return { text: 'Correcto', type: 'ok' }
+    if (!usernameValid) return { type: 'is-error', text: `Mínimo ${MIN_USERNAME_LENGTH} caracteres` }
+    return { type: 'is-ok', text: 'Correcto' }
   }
 
   const getPasswordHint = () => {
     if (!touched.password || credentials.password === '') return null
-    if (!passwordValid) return { text: `Usa ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} caracteres, mayuscula, minuscula, numero y simbolo`, type: 'error' }
-    return { text: 'Contrasena valida', type: 'ok' }
+    if (!passwordValid) return { type: 'is-error', text: `Usa ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} caracteres, mayúscula, minúscula, número y símbolo` }
+    return { type: 'is-ok', text: 'Contraseña válida' }
   }
 
   const handleCredentialsSubmit = async (event) => {
@@ -185,7 +66,7 @@ function LoginView({ onLogin, onInstitutionalLogin }) {
 
     setTouched({ username: true, password: true })
     if (!formValid) {
-      setCredentialsError('Completa usuario y contrasena correctamente.')
+      setCredentialsError('Completa usuario y contraseña correctamente.')
       return
     }
 
@@ -203,7 +84,7 @@ function LoginView({ onLogin, onInstitutionalLogin }) {
         captcha_token: captchaRequired ? captchaToken : undefined,
       })
       if (!response?.success) {
-        setCredentialsError(response?.message || 'No se pudo iniciar sesion con credenciales')
+        setCredentialsError(response?.message || 'No se pudo iniciar sesión con credenciales')
       }
     } finally {
       setCredentialsSubmitting(false)
@@ -216,7 +97,7 @@ function LoginView({ onLogin, onInstitutionalLogin }) {
 
   return (
     <main className="auth-screen">
-      <section className="login-shell" role="main" aria-label="Inicio de sesion">
+      <section className="login-shell" role="main" aria-label="Inicio de sesión">
         <aside className="login-intro" aria-label="Resumen de LabConnect">
           <div className="login-intro-brand">
             <img src={ucbEscudoLogo} alt="Escudo UCB San Pablo" />
@@ -226,7 +107,7 @@ function LoginView({ onLogin, onInstitutionalLogin }) {
             </div>
           </div>
           <h1>Laboratorios claros, reservas simples.</h1>
-          <p>Entra, elige una accion y continua. La interfaz muestra solo lo necesario para tu rol.</p>
+          <p>Entra, elige una acción y continúa. La interfaz muestra solo lo necesario para tu rol.</p>
           <div className="login-intro-steps">
             <span>1. Ingresa</span>
             <span>2. Reserva o gestiona</span>
@@ -241,23 +122,25 @@ function LoginView({ onLogin, onInstitutionalLogin }) {
             </div>
             <div className="login-brand-text">
               <span className="login-brand-kicker">Acceso institucional</span>
-              <h2>Iniciar sesion</h2>
+              <h2>{activeMode === 'register' ? 'Crear cuenta' : 'Iniciar sesión'}</h2>
             </div>
           </div>
 
           <p className="login-subtitle">
-            Usa tu cuenta institucional de Google o tus credenciales registradas.
+            {activeMode === 'register'
+              ? 'Regístrate con tu correo institucional. Entrarás al sistema como invitado.'
+              : 'Ingresa con tus credenciales registradas.'}
           </p>
 
           <div className="login-mode-tabs" role="tablist" aria-label="Tipos de acceso">
             <button
               type="button"
-              className={`login-mode-tab ${activeMode === 'google' ? 'is-active' : ''}`}
-              onClick={() => setActiveMode('google')}
+              className={`login-mode-tab ${activeMode === 'register' ? 'is-active' : ''}`}
+              onClick={() => setActiveMode('register')}
               role="tab"
-              aria-selected={activeMode === 'google'}
+              aria-selected={activeMode === 'register'}
             >
-              Google institucional
+              Registrarse
             </button>
             <button
               type="button"
@@ -271,96 +154,60 @@ function LoginView({ onLogin, onInstitutionalLogin }) {
             </button>
           </div>
 
-          {activeMode === 'google' ? (
-            <div className="google-login-block">
-              {institutionalConfigLoading ? (
-                <div className="google-loading">
-                  <div className="google-loading-dot" />
-                  <div className="google-loading-dot" />
-                  <div className="google-loading-dot" />
-                </div>
-              ) : institutionalConfig?.enabled && !GOOGLE_PROVIDERS.has(institutionalConfig.provider) ? (
-                <p className="google-helper">
-                  El proveedor <strong>{institutionalConfig.provider}</strong> esta configurado, pero no tiene boton visual en esta interfaz.
-                </p>
-              ) : institutionalConfig?.enabled ? (
-                <>
-                  <div ref={googleButtonRef} className="google-button-host" />
-                  {!institutionalReady ? (
-                    <div className="google-loading">
-                      <div className="google-loading-dot" />
-                      <div className="google-loading-dot" />
-                      <div className="google-loading-dot" />
-                    </div>
-                  ) : null}
-                  <p className="google-helper">Accede con tu correo institucional autorizado por la universidad.</p>
-                  {showLocalGoogleHint ? (
-                    <p className="google-helper is-warning">
-                      En local, Google puede rechazar el origen si no esta autorizado en Google Cloud.
-                    </p>
-                  ) : null}
-                </>
-              ) : (
-                <p className="google-helper">El acceso institucional no esta habilitado en este entorno.</p>
-              )}
-              {institutionalError ? <p className="auth-error" role="alert">{institutionalError}</p> : null}
-            </div>
+          {activeMode === 'register' ? (
+            <RegisterForm onRegister={onRegister} onGoToLogin={() => setActiveMode('credentials')} />
           ) : (
-            <form className="credentials-form" onSubmit={handleCredentialsSubmit} noValidate>
-              <div className={`form-field ${touched.username ? (usernameValid ? 'field-valid' : 'field-invalid') : ''}`}>
-                <label htmlFor="login-username" className="form-label">Usuario</label>
-                <div className={`field-wrap ${touched.username ? (usernameValid ? 'is-valid' : 'is-invalid') : ''}`}>
-                  <input
-                    id="login-username"
-                    type="text"
-                    value={credentials.username}
-                    onChange={(event) => setCredentials((previous) => ({ ...previous, username: event.target.value }))}
-                    onBlur={() => setTouched((previous) => ({ ...previous, username: true }))}
-                    placeholder="tu.usuario@ucb.edu.bo"
-                    autoComplete="username"
-                    minLength={MIN_USERNAME_LENGTH}
-                    aria-invalid={touched.username && !usernameValid}
-                    aria-describedby="username-hint"
-                  />
-                </div>
-                {usernameHint ? (
-                  <p id="username-hint" className={`field-hint ${usernameHint.type === 'error' ? 'is-error' : 'is-ok'}`}>
-                    {usernameHint.text}
-                  </p>
-                ) : null}
-              </div>
+            <form className="register-form login-credentials" onSubmit={handleCredentialsSubmit} noValidate>
+              <AuthField
+                id="login-username"
+                label="Usuario o correo"
+                icon={User}
+                state={fieldState(touched.username, usernameValid)}
+                hint={usernameHint}
+              >
+                <input
+                  id="login-username"
+                  name="username"
+                  type="text"
+                  value={credentials.username}
+                  onChange={(event) => setCredentials((previous) => ({ ...previous, username: event.target.value }))}
+                  onBlur={() => setTouched((previous) => ({ ...previous, username: true }))}
+                  placeholder="tu.usuario@ucb.edu.bo"
+                  autoComplete="username"
+                  minLength={MIN_USERNAME_LENGTH}
+                  aria-invalid={touched.username && !usernameValid}
+                />
+              </AuthField>
 
-              <div className={`form-field ${touched.password ? (passwordValid ? 'field-valid' : 'field-invalid') : ''}`}>
-                <label htmlFor="login-password" className="form-label">Contrasena</label>
-                <div className={`field-wrap ${touched.password ? (passwordValid ? 'is-valid' : 'is-invalid') : ''}`}>
-                  <input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={credentials.password}
-                    onChange={(event) => setCredentials((previous) => ({ ...previous, password: event.target.value }))}
-                    onBlur={() => setTouched((previous) => ({ ...previous, password: true }))}
-                    placeholder={`Minimo ${MIN_PASSWORD_LENGTH} caracteres`}
-                    autoComplete="current-password"
-                    minLength={MIN_PASSWORD_LENGTH}
-                    maxLength={MAX_PASSWORD_LENGTH}
-                    aria-invalid={touched.password && !passwordValid}
-                    aria-describedby="password-hint"
-                  />
-                  <button
-                    type="button"
-                    className="password-toggle"
-                    onClick={() => setShowPassword((previous) => !previous)}
-                    aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
-                  >
-                    {showPassword ? 'Ocultar' : 'Ver'}
-                  </button>
-                </div>
-                {passwordHint ? (
-                  <p id="password-hint" className={`field-hint ${passwordHint.type === 'error' ? 'is-error' : 'is-ok'}`}>
-                    {passwordHint.text}
-                  </p>
-                ) : null}
-              </div>
+              <AuthField
+                id="login-password"
+                label="Contraseña"
+                icon={Lock}
+                state={fieldState(touched.password, passwordValid)}
+                hint={passwordHint}
+              >
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={credentials.password}
+                  onChange={(event) => setCredentials((previous) => ({ ...previous, password: event.target.value }))}
+                  onBlur={() => setTouched((previous) => ({ ...previous, password: true }))}
+                  placeholder={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres`}
+                  autoComplete="current-password"
+                  minLength={MIN_PASSWORD_LENGTH}
+                  maxLength={MAX_PASSWORD_LENGTH}
+                  aria-invalid={touched.password && !passwordValid}
+                />
+                <button
+                  type="button"
+                  className="auth-toggle"
+                  onClick={() => setShowPassword((previous) => !previous)}
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                >
+                  {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                </button>
+              </AuthField>
 
               {captchaConfigLoading ? <p className="login-captcha-hint" role="status">Cargando protección de acceso…</p> : captchaConfigError ? <div className="login-captcha-error"><p role="alert">{captchaConfigError}</p><button type="button" onClick={() => { setCaptchaConfigLoading(true); setCaptchaConfigError(''); setCaptchaConfigRetry((value) => value + 1) }}>Volver a intentar</button></div> : captchaRequired ? (
                 captchaConfig.configured && captchaConfig.site_key ? <RecaptchaCheckbox key={`${captchaConfig.site_key}:${captchaResetKey}`} siteKey={captchaConfig.site_key} onChange={setCaptchaToken} /> : <p className="auth-error" role="alert">El acceso con credenciales está temporalmente no disponible. La verificación de seguridad requiere configuración.</p>
@@ -368,16 +215,12 @@ function LoginView({ onLogin, onInstitutionalLogin }) {
 
               <button
                 type="submit"
-                className="credentials-submit"
+                className="auth-submit"
                 disabled={credentialsSubmitting || captchaBlocked || (touched.username && touched.password && !formValid)}
                 aria-busy={credentialsSubmitting}
               >
-                {credentialsSubmitting ? (
-                  <>
-                    <span className="submit-spinner" aria-hidden="true" />
-                    Ingresando...
-                  </>
-                ) : 'Ingresar'}
+                <LogIn size={18} aria-hidden="true" />
+                {credentialsSubmitting ? 'Ingresando...' : 'Ingresar'}
               </button>
 
               {credentialsError ? <p className="auth-error" role="alert">{credentialsError}</p> : null}
@@ -385,7 +228,7 @@ function LoginView({ onLogin, onInstitutionalLogin }) {
           )}
 
           <p className="login-footer-note">
-            Sistema de Gestion de Laboratorios - UCB San Pablo La Paz
+            Sistema de Gestión de Laboratorios - UCB San Pablo La Paz
           </p>
         </div>
       </section>

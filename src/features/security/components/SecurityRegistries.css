@@ -1,0 +1,224 @@
+.sr-root {
+  display: grid;
+  gap: 16px;
+}
+
+.sr-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--ucb-gray-100, #eef2f7);
+  justify-self: start;
+}
+
+.sr-switch button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ucb-gray-700, #334155);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sr-switch button.is-active {
+  background: #ffffff;
+  color: var(--ucb-blue, #0f4c81);
+  box-shadow: 0 2px 10px rgba(15, 76, 129, 0.12);
+}
+
+.sr-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.sr-title {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--ucb-blue, #0f4c81);
+  letter-spacing: 0.03em;
+}
+
+.sr-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--ucb-gray-200, #dbe3ec);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+@media (max-width: 900px) {
+  .sr-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sr-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ucb-gray-900, #0f172a);
+}
+
+.sr-form input,
+.sr-form select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1.5px solid var(--ucb-gray-200, #dbe3ec);
+  border-radius: 9px;
+  background: #f8fafc;
+  font: inherit;
+  font-weight: 400;
+}
+
+.sr-wide {
+  grid-column: span 3;
+}
+
+@media (max-width: 900px) {
+  .sr-wide {
+    grid-column: auto;
+  }
+}
+
+.sr-preview {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ucb-gray-700, #334155);
+}
+
+.sr-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sr-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1.5px solid var(--ucb-gray-200, #dbe3ec);
+  border-radius: 9px;
+  background: #ffffff;
+  color: var(--ucb-gray-900, #0f172a);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sr-actions .sr-primary {
+  border-color: var(--ucb-blue, #0f4c81);
+  background: var(--ucb-blue, #0f4c81);
+  color: #ffffff;
+}
+
+.sr-row-actions {
+  white-space: nowrap;
+}
+
+.sr-row-actions button {
+  width: 30px;
+  height: 30px;
+  display: inline-grid;
+  place-items: center;
+  margin-right: 4px;
+  border: 1px solid var(--ucb-gray-200, #dbe3ec);
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.sr-classification {
+  width: fit-content;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.sr-classification th,
+.sr-classification td {
+  padding: 8px 14px;
+  border: 1px solid var(--ucb-gray-200, #dbe3ec);
+  text-align: center;
+  font-weight: 700;
+}
+
+.sr-classification td.is-crítico {
+  background: #fca5a5;
+  color: #7f1d1d;
+}
+
+.sr-classification td.is-moderado {
+  background: #fdba74;
+  color: #7c2d12;
+}
+
+.sr-classification td.is-leve {
+  background: #bbf7d0;
+  color: #14532d;
+}
+
+.sr-panel .security-table-scroll,
+.security-remediation .security-table-scroll {
+  overflow-x: auto;
+}
+
+.sr-panel .security-table {
+  min-width: 1500px;
+}
+
+.sr-panel .security-table th,
+.sr-panel .security-table td {
+  padding: 10px 12px;
+  vertical-align: top;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.sr-panel .security-table th {
+  white-space: nowrap;
+}
+
+.sr-panel .security-table td:nth-child(n+2):not(:last-child) {
+  min-width: 120px;
+}
+
+.sr-panel .security-table td:nth-child(3),
+.sr-panel .security-table td:nth-child(9) {
+  min-width: 260px;
+}
+
+.sr-panel .sr-row-actions {
+  min-width: 96px;
+}
+
+.security-remediation .security-table {
+  min-width: 980px;
+}
+
+.security-remediation .security-table th,
+.security-remediation .security-table td {
+  white-space: normal;
+  vertical-align: top;
+}
+
+.sr-panel .security-table,
+.security-remediation .security-table {
+  table-layout: auto;
+}
+
+.sr-panel .security-table th,
+.security-remediation .security-table th {
+  width: auto;
+}

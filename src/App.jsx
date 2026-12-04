@@ -3,14 +3,14 @@ import { useAuthStore } from './features/auth/store/authStore'
 import './assets/ui-refresh.css'
 
 function App() {
-  const { isAuthenticated, user, login, loginWithInstitutionalSSO, refreshSession, logout } = useAuthStore()
+  const { isAuthenticated, user, login, register, refreshSession, logout } = useAuthStore()
 
   return (
     <AppRoutes
       isAuthenticated={isAuthenticated}
       user={user}
       onLogin={login}
-      onInstitutionalLogin={loginWithInstitutionalSSO}
+      onRegister={register}
       onRefreshSession={refreshSession}
       onLogout={logout}
     />

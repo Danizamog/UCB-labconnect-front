@@ -86,7 +86,7 @@ function MyAccountPage({ onLogout, onPasswordEstablished, requiredChange = false
       <div className="password-strength" role="progressbar" aria-label="Requisitos de contraseña completados" aria-valuemin={0} aria-valuemax={5} aria-valuenow={completedRequirements}><div style={{ width: `${completedRequirements * 20}%` }} /></div>
       <ul className="password-checklist">{checks.map(([key, label]) => <li className={requirements[key] ? 'ok' : ''} key={key}><span className="account-check-icon" aria-hidden="true">{requirements[key] ? <Check size={12} /> : null}</span><span>{label}{requirements[key] ? <span className="account-sr-only">: cumplido</span> : null}</span></li>)}</ul>
     </div>
-    <p className="account-password-policy">Vigencia de 90 días. Debe ser diferente de tus últimas cinco contraseñas.</p>
+    <p className="account-password-policy">Vigencia de 180 días. Debe ser diferente de tus últimas cinco contraseñas.</p>
     <button type="submit" disabled={!canSubmit}>{saving ? 'Guardando...' : !localEnabled ? 'Establecer contraseña' : 'Cambiar contraseña'}{!saving ? <ArrowRight size={17} aria-hidden="true" /> : null}</button>
     <small className="account-session-note"><LockKeyhole size={13} aria-hidden="true" />{!localEnabled ? 'Al guardar, continuarás a LabConnect de forma segura.' : 'Al guardar, volverás a iniciar sesión por seguridad.'}</small>
   </form>
