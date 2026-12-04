@@ -47,7 +47,7 @@ function updateBrowserPath(nextPath, { replace = false } = {}) {
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
-function AppRoutes({ isAuthenticated, user, onLogin, onRegister, onRefreshSession, onLogout }) {
+function AppRoutes({ isAuthenticated, user, onLogin, onRegister, onInstitutionalLogin, onRefreshSession, onLogout }) {
   const [currentPath, setCurrentPath] = useState(getCurrentPath)
   const [currentHash, setCurrentHash] = useState(getCurrentHash)
 
@@ -98,7 +98,7 @@ function AppRoutes({ isAuthenticated, user, onLogin, onRegister, onRefreshSessio
   }
 
   if (!isAuthenticated) {
-    return <LoginView onLogin={onLogin} onRegister={onRegister} />
+    return <LoginView onLogin={onLogin} onRegister={onRegister} onInstitutionalLogin={onInstitutionalLogin} />
   }
 
   if (user?.must_change_password) {
