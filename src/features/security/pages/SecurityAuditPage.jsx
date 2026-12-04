@@ -23,7 +23,7 @@ const SECTIONS = [
   { id: 'audit', source: 'audit', label: 'Actividad del sistema', icon: Activity, description: 'Evidencia de cambios de contraseña, bajas, desbloqueos y otras acciones registradas.' },
   { id: 'applicationEvents', source: 'applicationEvents', label: 'Logs de aplicación', icon: Server, description: 'Eventos operativos de la aplicación con actor, acción, resultado y objetivo cuando estén disponibles.' },
   { id: 'remediation', label: 'Correcciones ZAP', icon: ShieldCheck, description: 'Hallazgos de OWASP ZAP, controles aplicados y pendientes de severidad alta y media.' },
-  { id: 'registries', label: 'Matriz y registro', icon: ClipboardCheck, description: 'Registra manualmente riesgos e incidentes con el formato de las matrices de la materia.' },
+  { id: 'registries', permissions: ['consultar_matriz_riesgos', 'consultar_incidentes_seguridad'], label: 'Matriz y registro', icon: ClipboardCheck, description: 'Registra manualmente riesgos e incidentes con el formato de las matrices de la materia.' },
 ]
 const EMPTY_DATA = { audit: [], applicationEvents: [], auth: [], sessions: [], incidents: [], reviews: [], users: [], roles: [], roleHistory: [], errors: [], available: [], roleChangeCount: null, counts: {} }
 const recordDate = (record, source) => source === 'sessions' ? record.issued_at || record.created : record.created || record.updated
@@ -106,7 +106,7 @@ function SecurityAuditPage({ user, currentHash, onNavigate }) {
         <div className="security-scope-note"><Info size={17} /><div><strong>Cómo interpretar las cifras</strong><p>Los listados recorren el historial completo mediante páginas del servidor. Los filtros se aplican antes de paginar. Las cifras corresponden a la última consulta; pulsa «Actualizar» para incorporar registros nuevos.</p>{hasAnyPermission(user, ['consultar_usuarios']) ? <p>Cuentas consultadas: {data.available.includes('users') ? data.users.length : 'no disponible'} · Roles definidos: {data.available.includes('roles') ? data.roles.length : 'no disponible'}</p> : null}</div></div>
       </> : null}
       {active.id === 'remediation' ? <RemediationReport /> : null}
-      {active.id === 'registries' ? <SecurityRegistries /> : null}
+      {active.id === 'registries' ? <SecurityRegistries user={user} /> : null}
       {sections.filter((section) => section.source || ['risks', 'scans'].includes(section.id)).map((section) => <div key={section.id} hidden={active.id !== section.id}>
         {section.id === 'roles' ? <RoleChangeHistory enabled={active.id === section.id} refreshKey={revision} />
           : ['risks', 'scans', 'incidents'].includes(section.id) ? <SecurityOperationsPanel kind={section.id} user={user} enabled={active.id === section.id} />

@@ -18,7 +18,7 @@ async function get(path, { signal } = {}) {
   return request(path, { signal })
 }
 async function request(path, options = {}) {
-  const { signal, ...fetchOptions } = options
+  const { signal, allowEmpty, ...fetchOptions } = options
   const headers = {
     ...(fetchOptions.body ? { 'Content-Type': 'application/json' } : {}),
     ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
@@ -40,7 +40,7 @@ async function request(path, options = {}) {
       : data?.detail
     throw new Error(detail || messages[response.status] || `No se pudo completar la solicitud (${response.status}).`)
   }
-  if (data === null) throw new Error('La fuente devolvió una respuesta no válida.')
+  if (data === null && !(allowEmpty && response.status === 204)) throw new Error('La fuente devolvió una respuesta no válida.')
   return data
 }
 export async function loadSecurityDashboard(user, { signal } = {}) {
@@ -140,6 +140,30 @@ export function saveSecurityIncident(payload, id) {
     method: id ? 'PATCH' : 'POST',
     body: JSON.stringify(payload),
   })
+}
+export function listRiskMatrix(options) {
+  return get('/security/risk-matrix', options)
+}
+export function saveRiskMatrixEntry(payload, id) {
+  return request(id ? `/security/risk-matrix/${encodeURIComponent(id)}` : '/security/risk-matrix', {
+    method: id ? 'PUT' : 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+export function deleteRiskMatrixEntry(id) {
+  return request(`/security/risk-matrix/${encodeURIComponent(id)}`, { method: 'DELETE', allowEmpty: true })
+}
+export function listIncidentRegister(options) {
+  return get('/security/incident-register', options)
+}
+export function saveIncidentRegisterEntry(payload, id) {
+  return request(id ? `/security/incident-register/${encodeURIComponent(id)}` : '/security/incident-register', {
+    method: id ? 'PUT' : 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+export function deleteIncidentRegisterEntry(id) {
+  return request(`/security/incident-register/${encodeURIComponent(id)}`, { method: 'DELETE', allowEmpty: true })
 }
 export async function exportSecurityReport(user) {
   const report = await get('/security/reports/export')
