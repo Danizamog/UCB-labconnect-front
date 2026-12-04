@@ -23,8 +23,13 @@ jobs:
 
       - run: npm ci
       - run: npm run build
-      - name: Start production preview
-        run: npm run preview -- --host 127.0.0.1 --port 3000 > preview.log 2>&1 &
+      - name: Start production server
+        run: |
+          docker run --detach --rm --name zap-preview \
+            -p 127.0.0.1:3000:80 \
+            -v "$GITHUB_WORKSPACE/dist:/usr/share/nginx/html:ro" \
+            -v "$GITHUB_WORKSPACE/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            nginx:1.29-alpine
 
       - name: Wait for the application
         run: |
@@ -37,8 +42,9 @@ jobs:
       - name: Run OWASP ZAP baseline scan
         run: |
           mkdir -p reports
+          chmod 777 reports
           docker run --network host --rm \
-            -v "${{ github.workspace }}:/zap/wrk/:rw" \
+            -v "$GITHUB_WORKSPACE/reports:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t http://127.0.0.1:3000 \
             -r zap-report.html -w zap-report.md -J zap-report.json -I
