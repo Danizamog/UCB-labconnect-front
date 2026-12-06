@@ -151,7 +151,7 @@ function buildAgendaItems(summary) {
     })
 }
 
-function HomeView({ user, currentPath, currentHash, onNavigate, onRefreshSession, onLogout }) {
+function HomeView({ user, currentPath, currentHash, onNavigate, onRefreshSession, onInstitutionalLogin, onLogout }) {
   const contentWindowRef = useRef(null)
   const [notifications, setNotifications] = useState([])
   const [agendaSummary, setAgendaSummary] = useState(EMPTY_AGENDA_SUMMARY)
@@ -536,7 +536,7 @@ function HomeView({ user, currentPath, currentHash, onNavigate, onRefreshSession
         </header>
         <section ref={contentWindowRef} className="content-window" aria-label="Ventana principal">
           <Suspense fallback={<div className="module-loading">Cargando modulo...</div>}>
-          {activeSection === 'account' ? <MyAccountPage onLogout={onLogout} /> : null}
+          {activeSection === 'account' ? <MyAccountPage onLogout={onLogout} onInstitutionalLogin={onInstitutionalLogin} /> : null}
           {canAuditSecurity && activeSection === 'security' ? <SecurityAuditPage user={user} currentHash={currentHash} onNavigate={onNavigate} /> : null}
           {canViewDirectory && activeSection === 'directory' ? <OperationalDirectoryPage /> : null}
           {canManageProfiles && activeSection === 'profiles' ? <AdminProfilesPage user={user} /> : null}

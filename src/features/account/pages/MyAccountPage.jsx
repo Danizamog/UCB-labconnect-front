@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Check, Eye, EyeOff, KeyRound, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound } from 'lucide-react'
 import { changeMyPassword, getMyAccount } from '../services/accountService'
 import { persistAuthResponse } from '../../auth/services/authService'
+import GoogleSignInButton from '../../auth/components/GoogleSignInButton'
 import './MyAccountPage.css'
 
 const EMPTY_PASSWORDS = { current_password: '', new_password: '', new_password_confirm: '' }
@@ -17,7 +18,7 @@ function PasswordInput({ label, value, onChange, autoComplete }) {
   </div></label>
 }
 
-function MyAccountPage({ onLogout, onPasswordEstablished, requiredChange = false }) {
+function MyAccountPage({ onLogout, onInstitutionalLogin, onPasswordEstablished, requiredChange = false }) {
   const focusDialog = useCallback((node) => node?.focus(), [])
   const [account, setAccount] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -88,11 +89,11 @@ function MyAccountPage({ onLogout, onPasswordEstablished, requiredChange = false
     </div>
     <p className="account-password-policy">Vigencia de 180 días. Debe ser diferente de tus últimas cinco contraseñas.</p>
     <button type="submit" disabled={!canSubmit}>{saving ? 'Guardando...' : !localEnabled ? 'Establecer contraseña' : 'Cambiar contraseña'}{!saving ? <ArrowRight size={17} aria-hidden="true" /> : null}</button>
-    <small className="account-session-note"><LockKeyhole size={13} aria-hidden="true" />{!localEnabled ? 'Al guardar, continuarás a LabConnect de forma segura.' : 'Al guardar, volverás a iniciar sesión por seguridad.'}</small>
+    <small className="account-session-note"><LockKeyhole size={13} aria-hidden="true" />{!localEnabled ? 'Al guardar, volverás a iniciar sesión con tu correo y contraseña.' : 'Al guardar, volverás a iniciar sesión por seguridad.'}</small>
   </form>
 
-  const needsGoogleVerification = !googleVerified && !localEnabled
-  const reverifyGoogle = <div className="account-sso-message"><ShieldCheck size={24} /><div><strong>Verifica tu identidad con Google</strong><p>{googleVerificationExpired ? 'La verificación de seguridad venció. Vuelve a iniciar sesión con Google para continuar.' : 'Inicia sesión con tu cuenta institucional de Google para establecer o recuperar tu contraseña de LabConnect.'}</p><button type="button" className="account-reverify" onClick={onLogout}>Volver al acceso con Google</button></div></div>
+  const needsGoogleVerification = !googleVerified && (!localEnabled || account?.auth_method === 'google')
+  const reverifyGoogle = <div className="account-sso-message"><ShieldCheck size={24} /><div><strong>Verifica tu identidad con Google</strong><p>{googleVerificationExpired ? 'La verificación de seguridad venció. Vuelve a iniciar sesión con Google para continuar.' : 'Inicia sesión con tu cuenta institucional de Google para establecer o recuperar tu contraseña de LabConnect.'}</p><GoogleSignInButton onCredential={onInstitutionalLogin} /></div></div>
 
   if (requiredChange) return <main className="account-password-gate">
     <section className="account-password-dialog" role="dialog" aria-modal="true" aria-labelledby="required-password-title" tabIndex={-1} ref={focusDialog}>
@@ -105,7 +106,7 @@ function MyAccountPage({ onLogout, onPasswordEstablished, requiredChange = false
       <div className="account-setup-content">
       <span className="account-setup-step-label">Configuración de acceso</span>
       <h1 id="required-password-title">{!localEnabled ? 'Establece tu contraseña de LabConnect' : 'Actualiza tu contraseña para continuar'}</h1>
-      <p className="account-setup-description">Completa este paso para acceder a LabConnect. Esta contraseña es independiente de la de Google.</p>
+      <p className="account-setup-description">Google solo verifica tu identidad. Completa este paso y luego ingresa con tu correo y tu contraseña de LabConnect, que es independiente de la de Google.</p>
       {account?.username ? <div className="account-setup-identity"><Mail size={15} aria-hidden="true" /><span>{account.username}</span></div> : null}
       {error ? <p className="account-alert is-error" role="alert">{error}</p> : null}
       {message ? <p className="account-alert is-success" role="status">{message}</p> : null}
@@ -136,7 +137,7 @@ function MyAccountPage({ onLogout, onPasswordEstablished, requiredChange = false
         <div className="account-card-title"><KeyRound /><div><h2>Seguridad de acceso</h2><p>La contraseña de LabConnect es independiente de la de Google.</p></div></div>
         <div className="account-auth-method"><span>Métodos de acceso</span><strong>{account?.google_linked ? 'Google SSO + credenciales' : 'Correo y contraseña'}</strong></div>
         {needsGoogleVerification ? reverifyGoogle : passwordForm}
-        {!googleVerified && localEnabled ? <div className="account-recovery-note"><p>¿Olvidaste tu contraseña? Vuelve a ingresar con Google para verificar tu identidad y restablecerla.</p><button type="button" className="account-reverify" onClick={onLogout}>Recuperar mediante Google</button></div> : null}
+        {!googleVerified && localEnabled ? <div className="account-recovery-note"><p>¿Olvidaste tu contraseña? Inicia sesión con Google aquí mismo para verificar tu identidad y establecer una nueva.</p><GoogleSignInButton onCredential={onInstitutionalLogin} helper="Google solo verifica tu identidad. Después de cambiar la contraseña volverás a ingresar con tu correo y contraseña." /></div> : null}
       </article>
     </div>
   </section>

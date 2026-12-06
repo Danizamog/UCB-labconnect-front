@@ -47,7 +47,7 @@ function updateBrowserPath(nextPath, { replace = false } = {}) {
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
-function AppRoutes({ isAuthenticated, user, onLogin, onRegister, onInstitutionalLogin, onRefreshSession, onLogout }) {
+function AppRoutes({ isAuthenticated, user, onLogin, onInstitutionalLogin, onRefreshSession, onLogout }) {
   const [currentPath, setCurrentPath] = useState(getCurrentPath)
   const [currentHash, setCurrentHash] = useState(getCurrentHash)
 
@@ -98,11 +98,11 @@ function AppRoutes({ isAuthenticated, user, onLogin, onRegister, onInstitutional
   }
 
   if (!isAuthenticated) {
-    return <LoginView onLogin={onLogin} onRegister={onRegister} onInstitutionalLogin={onInstitutionalLogin} />
+    return <LoginView onLogin={onLogin} onInstitutionalLogin={onInstitutionalLogin} />
   }
 
   if (user?.must_change_password) {
-    return <Suspense fallback={<p>Cargando cambio de contraseña...</p>}><MyAccountPage onLogout={handleLogout} onPasswordEstablished={handlePasswordEstablished} requiredChange /></Suspense>
+    return <Suspense fallback={<p>Cargando cambio de contraseña...</p>}><MyAccountPage onLogout={handleLogout} onInstitutionalLogin={onInstitutionalLogin} onPasswordEstablished={handlePasswordEstablished} requiredChange /></Suspense>
   }
 
   return (
@@ -114,6 +114,7 @@ function AppRoutes({ isAuthenticated, user, onLogin, onRegister, onInstitutional
         currentHash={currentHash}
         onNavigate={handleNavigate}
         onRefreshSession={onRefreshSession}
+        onInstitutionalLogin={onInstitutionalLogin}
         onLogout={handleLogout}
       />
     </>

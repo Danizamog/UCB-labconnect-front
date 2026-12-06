@@ -3,6 +3,7 @@ import { Eye, EyeOff, Lock, LogIn, User } from 'lucide-react'
 import ucbEscudoLogo from '../../../assets/branding/ucb-san-pablo-escudo.png'
 import { getLoginCaptchaConfig } from '../services/authService'
 import RecaptchaCheckbox from '../components/RecaptchaCheckbox'
+import GoogleSignInButton from '../components/GoogleSignInButton'
 import AuthField from '../components/AuthField'
 import './LoginView.css'
 
@@ -10,7 +11,7 @@ const MIN_USERNAME_LENGTH = 3
 const MIN_PASSWORD_LENGTH = 12
 const MAX_PASSWORD_LENGTH = 128
 
-function LoginView({ onLogin }) {
+function LoginView({ onLogin, onInstitutionalLogin }) {
   const [credentialsError, setCredentialsError] = useState('')
   const [credentialsSubmitting, setCredentialsSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -193,6 +194,12 @@ function LoginView({ onLogin }) {
 
             {credentialsError ? <p className="auth-error" role="alert">{credentialsError}</p> : null}
           </form>
+
+          <div className="login-google-divider" role="separator"><span>¿Primera vez o olvidaste tu contraseña?</span></div>
+          <GoogleSignInButton
+            onCredential={onInstitutionalLogin}
+            helper="Con tu cuenta Google @ucb.edu.bo solo puedes crear tu cuenta o establecer una nueva contraseña. Después ingresa con tu correo y contraseña."
+          />
 
           <p className="login-footer-note">
             Sistema de Gestión de Laboratorios - UCB San Pablo La Paz

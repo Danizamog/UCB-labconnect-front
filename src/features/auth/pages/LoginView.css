@@ -641,3 +641,20 @@
   display: grid;
   gap: 12px;
 }
+
+.login-google-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 14px;
+  color: var(--ink-700);
+  font-size: 0.82rem;
+}
+
+.login-google-divider::before,
+.login-google-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line-200);
+}
