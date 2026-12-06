@@ -14,22 +14,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
 
-      - run: npm ci
-      - run: npm run build
+      - name: Build the production image
+        run: docker build --pull -t labconnect-zap-preview .
+
       - name: Start production server
         run: |
           docker run --detach --rm --name zap-preview \
             -p 127.0.0.1:3000:80 \
-            -v "$GITHUB_WORKSPACE/dist:/usr/share/nginx/html:ro" \
-            -v "$GITHUB_WORKSPACE/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
-            nginx:1.29-alpine
+            labconnect-zap-preview
 
       - name: Wait for the application
         run: |
@@ -40,6 +38,7 @@ jobs:
           exit 1
 
       - name: Run OWASP ZAP baseline scan
+        id: scan
         run: |
           mkdir -p reports
           chmod 777 reports
@@ -48,9 +47,9 @@ jobs:
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t http://127.0.0.1:3000 \
             -r zap-report.html -w zap-report.md -J zap-report.json -I
-        continue-on-error: true
 
       - name: Summarize ZAP findings
+        if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
         run: npm run security:zap
 
       - name: Build evidence manifest
@@ -59,7 +58,7 @@ jobs:
 
       - name: Upload security evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: owasp-zap-evidence-${{ github.run_id }}
           path: reports/
