@@ -10,6 +10,10 @@ export const EVENT_LABELS = {
   'auth.session.revoked': 'Sesión cerrada', 'auth.captcha.failed': 'Verificación CAPTCHA rechazada',
   'auth.captcha.unavailable': 'Verificación CAPTCHA no disponible', 'user.deactivated': 'Cuenta dada de baja',
   'user.test_account.created': 'Cuenta de prueba creada', 'laboratory.test_manager.assigned': 'Encargado de prueba asignado',
+  'auth.account.registered': 'Cuenta registrada',
+  'reservation.created': 'Reserva de laboratorio creada', 'reservation.cancelled': 'Reserva de laboratorio cancelada',
+  'security.risk.created': 'Riesgo registrado', 'security.risk.updated': 'Riesgo actualizado', 'security.risk.deleted': 'Riesgo eliminado',
+  'security.incident.created': 'Incidente registrado', 'security.incident.updated': 'Incidente actualizado', 'security.incident.deleted': 'Incidente eliminado',
 }
 const REASONS = {
   invalid_credentials: 'El correo o la contraseña no coincidieron.', three_failed_logins: 'Se alcanzaron tres intentos de contraseña incorrecta.',
@@ -62,5 +66,5 @@ export function incidentState(record) {
   const status = String(record.status || '').toLowerCase()
   if (['closed', 'resolved', 'cerrado', 'resuelto'].includes(status)) return { label: 'Resuelto', tone: 'success', value: 'closed' }
   if (['in_progress', 'investigating', 'en_progreso'].includes(status)) return { label: 'En revisión', tone: 'warning', value: 'review' }
-  return { label: status ? 'Abierto' : 'Sin clasificar', tone: 'warning', value: 'open' }
+  return { label: 'Abierto', tone: 'warning', value: 'open' }
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SecurityRegistries from './SecurityRegistries'
 import {
@@ -100,6 +100,7 @@ describe('SecurityRegistries', () => {
     render(<SecurityRegistries user={editor} />)
     await screen.findByText('API Gateway')
 
+    await user.click(screen.getByRole('button', { name: 'Nuevo riesgo' }))
     await user.type(screen.getByLabelText('Activo de información'), 'Base de datos')
     await user.type(screen.getByLabelText('Amenaza / vulnerabilidad'), 'Acceso no autorizado')
     await user.type(screen.getByLabelText('Consecuencia / riesgo'), 'Fuga de información')
@@ -139,6 +140,7 @@ describe('SecurityRegistries', () => {
     render(<SecurityRegistries user={editor} />)
     await screen.findByText('API Gateway')
 
+    await user.click(screen.getByRole('button', { name: 'Nuevo riesgo' }))
     await user.type(screen.getByLabelText('Activo de información'), 'Servidor')
     await user.type(screen.getByLabelText('Amenaza / vulnerabilidad'), 'Amenaza')
     await user.type(screen.getByLabelText('Consecuencia / riesgo'), 'Consecuencia')
@@ -184,6 +186,7 @@ describe('SecurityRegistries', () => {
     await user.click(await screen.findByRole('tab', { name: 'Registro de incidentes' }))
     await screen.findByText('Errores 500 en roles')
 
+    await user.click(screen.getByRole('button', { name: 'Nuevo incidente' }))
     await user.type(screen.getByLabelText('Descripción del incidente'), 'Nuevo incidente')
     await user.type(screen.getByLabelText('Fecha de ocurrencia'), '2026-12-04')
     await user.type(screen.getByLabelText('Activos afectados'), 'gateway')
@@ -192,7 +195,7 @@ describe('SecurityRegistries', () => {
 
     await waitFor(() => expect(saveIncidentRegisterEntry).toHaveBeenCalledTimes(1))
     expect(saveIncidentRegisterEntry.mock.calls[0][0]).toMatchObject({ description: 'Nuevo incidente', occurred_at: '2026-12-04' })
-    expect(await screen.findByText('Nuevo incidente')).toBeTruthy()
+    expect(await within(screen.getByRole('region', { name: 'Registro de incidentes' })).findByText('Nuevo incidente')).toBeTruthy()
     expect(deleteIncidentRegisterEntry).not.toHaveBeenCalled()
   })
 })

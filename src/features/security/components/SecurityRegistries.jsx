@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Download, Pencil, RefreshCw, Save, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Download, Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react'
 import { downloadCsv } from '../../../shared/utils/exportCsv'
 import { hasAnyPermission } from '../../../shared/lib/permissions'
 import {
@@ -94,35 +94,44 @@ function ClassificationMatrix() {
   )
 }
 
-function useRegistry(loader) {
+function useRegistry(loader, refreshKey) {
   const [records, setRecords] = useState([])
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
+  const [loaded, setLoaded] = useState('')
+  const writeVersion = useRef(0)
+  const requestKey = `${refreshKey}:${version}`
 
   useEffect(() => {
     const controller = new AbortController()
+    const versionAtLoad = writeVersion.current
     loader({ signal: controller.signal })
       .then((items) => {
-        setRecords(Array.isArray(items) ? items : [])
+        if (controller.signal.aborted) return
+        if (!Array.isArray(items)) throw new Error('El servidor no devolvió un listado válido.')
+        if (writeVersion.current === versionAtLoad) setRecords(items)
         setError('')
       })
-      .catch((err) => { if (err.name !== 'AbortError') setError(err.message) })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      .catch((err) => { if (!controller.signal.aborted) setError(err.message) })
+      .finally(() => { if (!controller.signal.aborted) setLoaded(requestKey) })
     return () => controller.abort()
-  }, [loader, version])
+  }, [loader, requestKey])
 
   const reload = () => {
-    setLoading(true)
+    setError('')
     setVersion((value) => value + 1)
   }
-  return { records, setRecords, loading, error, reload }
+  const applyWrite = (update) => {
+    writeVersion.current += 1
+    setRecords(update)
+  }
+  return { records, applyWrite, loading: loaded !== requestKey, error, reload }
 }
 
 function RegistryStatus({ loading, error, onRetry, readOnly }) {
   return (
     <>
-      {loading ? <p className="sr-status" role="status">Cargando registros desde la base de datos…</p> : null}
+      {loading ? <p className="sr-status" role="status">Cargando registros…</p> : null}
       {error ? (
         <p className="sr-status is-error" role="alert">
           {error} <button type="button" className="sr-link" onClick={onRetry}><RefreshCw size={13} /> Reintentar</button>
@@ -133,15 +142,18 @@ function RegistryStatus({ loading, error, onRetry, readOnly }) {
   )
 }
 
-function RiskPanel({ canEdit }) {
-  const { records, setRecords, loading, error, reload } = useRegistry(listRiskMatrix)
+function RiskPanel({ canEdit, refreshKey }) {
+  const { records, applyWrite, loading, error, reload } = useRegistry(listRiskMatrix, refreshKey)
   const [draft, setDraft] = useState(EMPTY_RISK)
+  const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
+  const firstField = useRef(null)
+  useEffect(() => { if (formOpen) firstField.current?.focus() }, [formOpen, editingId])
 
   const update = (name, value) => setDraft((previous) => ({ ...previous, [name]: value }))
-  const reset = () => { setDraft(EMPTY_RISK); setEditingId(null); setFormError('') }
+  const reset = () => { setDraft(EMPTY_RISK); setEditingId(null); setFormError(''); setFormOpen(false) }
 
   const save = async (event) => {
     event.preventDefault()
@@ -149,7 +161,7 @@ function RiskPanel({ canEdit }) {
     setFormError('')
     try {
       const saved = await saveRiskMatrixEntry(toRiskPayload(draft), editingId)
-      setRecords((previous) => (editingId
+      applyWrite((previous) => (editingId
         ? previous.map((record) => (record.id === editingId ? saved : record))
         : [...previous, saved]))
       reset()
@@ -164,17 +176,21 @@ function RiskPanel({ canEdit }) {
     setDraft(pick(record, RISK_FIELDS))
     setEditingId(record.id)
     setFormError('')
+    setFormOpen(true)
   }
 
   const remove = async (id) => {
     if (!window.confirm('¿Eliminar este riesgo del registro?')) return
+    setSaving(true)
     setFormError('')
     try {
       await deleteRiskMatrixEntry(id)
-      setRecords((previous) => previous.filter((record) => record.id !== id))
+      applyWrite((previous) => previous.filter((record) => record.id !== id))
       if (editingId === id) reset()
     } catch (err) {
       setFormError(err.message)
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -204,11 +220,17 @@ function RiskPanel({ canEdit }) {
 
   return (
     <div className="sr-panel">
-      <p className="sr-title">MATRIZ DE ANÁLISIS DE RIESGOS DE SEGURIDAD DE INFORMACIÓN</p>
+      <div className="sr-toolbar">
+        <h3>Matriz de riesgos</h3>
+        <div className="sr-actions">
+          <button type="button" onClick={exportCsv} disabled={!records.length}><Download size={15} /> Exportar CSV</button>
+          {canEdit ? <button type="button" className="sr-primary" disabled={loading || saving || formOpen} onClick={() => { setFormError(''); setFormOpen(true) }}><Plus size={16} /> Nuevo riesgo</button> : null}
+        </div>
+      </div>
       <RegistryStatus loading={loading} error={error} onRetry={reload} readOnly={!canEdit} />
-      {canEdit ? (
-        <form className="sr-form" onSubmit={save}>
-          <label className="sr-wide">Activo de información<input value={draft.asset} onChange={(e) => update('asset', e.target.value)} required minLength={2} maxLength={160} /></label>
+      {canEdit && formOpen ? (
+        <form className="sr-form" onSubmit={save} aria-label={editingId ? 'Editar riesgo' : 'Nuevo riesgo'}>
+          <label className="sr-wide">Activo de información<input ref={firstField} value={draft.asset} onChange={(e) => update('asset', e.target.value)} required minLength={2} maxLength={160} /></label>
           <label className="sr-wide">Amenaza / vulnerabilidad<input value={draft.threat} onChange={(e) => update('threat', e.target.value)} required minLength={2} maxLength={300} /></label>
           <label className="sr-wide">Consecuencia / riesgo<input value={draft.consequence} onChange={(e) => update('consequence', e.target.value)} required minLength={2} maxLength={400} /></label>
           <label>Probabilidad (P)<select value={draft.probability} onChange={(e) => update('probability', e.target.value)}>{SCORES.map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
@@ -224,41 +246,35 @@ function RiskPanel({ canEdit }) {
           {formError ? <p className="sr-status is-error sr-wide-all" role="alert">{formError}</p> : null}
           <div className="sr-actions">
             <button type="submit" className="sr-primary" disabled={saving}><Save size={15} /> {saving ? 'Guardando…' : (editingId ? 'Guardar cambios' : 'Agregar riesgo')}</button>
-            {editingId ? <button type="button" onClick={reset}><X size={15} /> Cancelar</button> : null}
-            <button type="button" onClick={exportCsv} disabled={!records.length}><Download size={15} /> Exportar CSV</button>
+            <button type="button" onClick={reset} disabled={saving}><X size={15} /> Cancelar</button>
           </div>
         </form>
-      ) : (
-        <div className="sr-actions">
-          <button type="button" onClick={exportCsv} disabled={!records.length}><Download size={15} /> Exportar CSV</button>
-        </div>
-      )}
-      {!canEdit && formError ? <p className="sr-status is-error" role="alert">{formError}</p> : null}
+      ) : null}
+      {!formOpen && formError ? <p className="sr-status is-error" role="alert">{formError}</p> : null}
 
       <div className="security-table-scroll" tabIndex={0} role="region" aria-label="Matriz de riesgos">
         <table className="security-table">
           <thead>
-            <tr><th>No.</th><th>Activo</th><th>Amenaza / vulnerabilidad</th><th>P</th><th>I</th><th>Inherente</th><th>Nivel</th><th>Tratamiento</th><th>Controles</th><th>Residual</th><th>Nivel residual</th><th>Registrado por</th>{canEdit ? <th></th> : null}</tr>
+            <tr><th>Activo y amenaza</th><th>Inherente</th><th>Residual</th><th>Tratamiento</th><th>Detalle</th>{canEdit ? <th>Acciones</th> : null}</tr>
           </thead>
           <tbody>
             {records.map((record, index) => (
               <tr key={record.id}>
-                <td>{index + 1}</td>
-                <td>{record.asset}</td>
-                <td>{record.threat}</td>
-                <td>{record.probability}</td>
-                <td>{record.impact}</td>
-                <td>{record.inherent_score}</td>
-                <td>{record.inherent_level}</td>
+                <td><strong>{record.asset}</strong><small>{record.threat}</small></td>
+                <td><strong>{record.inherent_score}</strong><small>{record.inherent_level}</small></td>
+                <td><strong>{record.residual_score}</strong><small>{record.residual_level}</small></td>
                 <td>{record.treatment}</td>
-                <td>{record.controls}</td>
-                <td>{record.residual_score}</td>
-                <td>{record.residual_level}</td>
-                <td>{record.created_by}</td>
+                <td><details className="sr-record-details"><summary>Ver</summary>
+                  <dl><dt>Consecuencia</dt><dd>{record.consequence}</dd><dt>Controles</dt><dd>{record.controls || 'Sin registrar'}</dd>
+                    <dt>Tipo, nivel y frecuencia</dt><dd>{record.control_type} · {record.control_level} · {record.control_frequency}</dd>
+                    <dt>Probabilidad e impacto</dt><dd>{record.probability} × {record.impact}</dd>
+                    <dt>Probabilidad e impacto residuales</dt><dd>{record.residual_probability} × {record.residual_impact}</dd>
+                    <dt>Registrado por</dt><dd>{record.created_by}</dd></dl>
+                </details></td>
                 {canEdit ? (
                   <td className="sr-row-actions">
-                    <button type="button" aria-label={`Editar riesgo ${index + 1}`} onClick={() => edit(record)}><Pencil size={14} /></button>
-                    <button type="button" aria-label={`Eliminar riesgo ${index + 1}`} onClick={() => remove(record.id)}><Trash2 size={14} /></button>
+                    <button type="button" disabled={saving || loading} aria-label={`Editar riesgo ${index + 1}`} onClick={() => edit(record)}><Pencil size={14} /></button>
+                    <button type="button" disabled={saving || loading} aria-label={`Eliminar riesgo ${index + 1}`} onClick={() => remove(record.id)}><Trash2 size={14} /></button>
                   </td>
                 ) : null}
               </tr>
@@ -271,15 +287,18 @@ function RiskPanel({ canEdit }) {
   )
 }
 
-function IncidentPanel({ canEdit }) {
-  const { records, setRecords, loading, error, reload } = useRegistry(listIncidentRegister)
+function IncidentPanel({ canEdit, refreshKey }) {
+  const { records, applyWrite, loading, error, reload } = useRegistry(listIncidentRegister, refreshKey)
   const [draft, setDraft] = useState(EMPTY_INCIDENT)
+  const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
+  const firstField = useRef(null)
+  useEffect(() => { if (formOpen) firstField.current?.focus() }, [formOpen, editingId])
 
   const update = (name, value) => setDraft((previous) => ({ ...previous, [name]: value }))
-  const reset = () => { setDraft(EMPTY_INCIDENT); setEditingId(null); setFormError('') }
+  const reset = () => { setDraft(EMPTY_INCIDENT); setEditingId(null); setFormError(''); setFormOpen(false) }
 
   const save = async (event) => {
     event.preventDefault()
@@ -287,7 +306,7 @@ function IncidentPanel({ canEdit }) {
     setFormError('')
     try {
       const saved = await saveIncidentRegisterEntry(pick(draft, INCIDENT_FIELDS), editingId)
-      setRecords((previous) => (editingId
+      applyWrite((previous) => (editingId
         ? previous.map((record) => (record.id === editingId ? saved : record))
         : [...previous, saved]))
       reset()
@@ -302,17 +321,21 @@ function IncidentPanel({ canEdit }) {
     setDraft(pick(record, INCIDENT_FIELDS))
     setEditingId(record.id)
     setFormError('')
+    setFormOpen(true)
   }
 
   const remove = async (id) => {
     if (!window.confirm('¿Eliminar este incidente del registro?')) return
+    setSaving(true)
     setFormError('')
     try {
       await deleteIncidentRegisterEntry(id)
-      setRecords((previous) => previous.filter((record) => record.id !== id))
+      applyWrite((previous) => previous.filter((record) => record.id !== id))
       if (editingId === id) reset()
     } catch (err) {
       setFormError(err.message)
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -333,12 +356,17 @@ function IncidentPanel({ canEdit }) {
 
   return (
     <div className="sr-panel">
-      <p className="sr-title">REGISTRO DE ANÁLISIS DE INCIDENTES DE SEGURIDAD DE INFORMACIÓN</p>
-      <ClassificationMatrix />
+      <div className="sr-toolbar">
+        <details className="sr-record-details sr-matrix-details"><summary>Matriz de criticidad</summary><ClassificationMatrix /></details>
+        <div className="sr-actions">
+          <button type="button" onClick={exportCsv} disabled={!records.length}><Download size={15} /> Exportar CSV</button>
+          {canEdit ? <button type="button" className="sr-primary" disabled={loading || saving || formOpen} onClick={() => { setFormError(''); setFormOpen(true) }}><Plus size={16} /> Nuevo incidente</button> : null}
+        </div>
+      </div>
       <RegistryStatus loading={loading} error={error} onRetry={reload} readOnly={!canEdit} />
-      {canEdit ? (
-        <form className="sr-form" onSubmit={save}>
-          <label className="sr-wide">Descripción del incidente<input value={draft.description} onChange={(e) => update('description', e.target.value)} required minLength={3} maxLength={600} /></label>
+      {canEdit && formOpen ? (
+        <form className="sr-form" onSubmit={save} aria-label={editingId ? 'Editar incidente' : 'Nuevo incidente'}>
+          <label className="sr-wide">Descripción del incidente<input ref={firstField} value={draft.description} onChange={(e) => update('description', e.target.value)} required minLength={3} maxLength={600} /></label>
           <label>Fecha de ocurrencia<input type="date" value={draft.occurred_at} onChange={(e) => update('occurred_at', e.target.value)} required /></label>
           <label>Fecha de solución (vacío = pendiente)<input type="date" value={draft.resolved_at} min={draft.occurred_at || undefined} onChange={(e) => update('resolved_at', e.target.value)} /></label>
           <label className="sr-wide">Activos afectados<input value={draft.affected_assets} onChange={(e) => update('affected_assets', e.target.value)} required minLength={2} maxLength={300} /></label>
@@ -351,39 +379,33 @@ function IncidentPanel({ canEdit }) {
           {formError ? <p className="sr-status is-error sr-wide-all" role="alert">{formError}</p> : null}
           <div className="sr-actions">
             <button type="submit" className="sr-primary" disabled={saving}><Save size={15} /> {saving ? 'Guardando…' : (editingId ? 'Guardar cambios' : 'Agregar incidente')}</button>
-            {editingId ? <button type="button" onClick={reset}><X size={15} /> Cancelar</button> : null}
-            <button type="button" onClick={exportCsv} disabled={!records.length}><Download size={15} /> Exportar CSV</button>
+            <button type="button" onClick={reset} disabled={saving}><X size={15} /> Cancelar</button>
           </div>
         </form>
-      ) : (
-        <div className="sr-actions">
-          <button type="button" onClick={exportCsv} disabled={!records.length}><Download size={15} /> Exportar CSV</button>
-        </div>
-      )}
-      {!canEdit && formError ? <p className="sr-status is-error" role="alert">{formError}</p> : null}
+      ) : null}
+      {!formOpen && formError ? <p className="sr-status is-error" role="alert">{formError}</p> : null}
 
       <div className="security-table-scroll" tabIndex={0} role="region" aria-label="Registro de incidentes">
         <table className="security-table">
           <thead>
-            <tr><th>No.</th><th>Descripción</th><th>Ocurrencia</th><th>Solución</th><th>Tipología</th><th>Impacto</th><th>Urgencia</th><th>Criticidad</th><th>Solución aplicada</th><th>Registrado por</th>{canEdit ? <th></th> : null}</tr>
+            <tr><th>Incidente</th><th>Ocurrencia</th><th>Criticidad</th><th>Fecha de solución</th><th>Detalle</th>{canEdit ? <th>Acciones</th> : null}</tr>
           </thead>
           <tbody>
             {records.map((record, index) => (
               <tr key={record.id}>
-                <td>{index + 1}</td>
-                <td>{record.description}</td>
+                <td><strong>{record.description}</strong><small>{record.typology}</small></td>
                 <td>{record.occurred_at}</td>
-                <td>{record.resolved_at || 'Pendiente'}</td>
-                <td>{record.typology}</td>
-                <td>{record.impact}</td>
-                <td>{record.urgency}</td>
                 <td>{record.criticality}</td>
-                <td>{record.solution_applied}</td>
-                <td>{record.created_by}</td>
+                <td>{record.resolved_at || 'Pendiente'}</td>
+                <td><details className="sr-record-details"><summary>Ver</summary>
+                  <dl><dt>Activos afectados</dt><dd>{record.affected_assets}</dd><dt>Amenaza</dt><dd>{record.threat}</dd>
+                    <dt>Impacto y urgencia</dt><dd>{record.impact} · {record.urgency}</dd>
+                    <dt>Solución aplicada</dt><dd>{record.solution_applied || 'Sin registrar'}</dd><dt>Registrado por</dt><dd>{record.created_by}</dd></dl>
+                </details></td>
                 {canEdit ? (
                   <td className="sr-row-actions">
-                    <button type="button" aria-label={`Editar incidente ${index + 1}`} onClick={() => edit(record)}><Pencil size={14} /></button>
-                    <button type="button" aria-label={`Eliminar incidente ${index + 1}`} onClick={() => remove(record.id)}><Trash2 size={14} /></button>
+                    <button type="button" disabled={saving || loading} aria-label={`Editar incidente ${index + 1}`} onClick={() => edit(record)}><Pencil size={14} /></button>
+                    <button type="button" disabled={saving || loading} aria-label={`Eliminar incidente ${index + 1}`} onClick={() => remove(record.id)}><Trash2 size={14} /></button>
                   </td>
                 ) : null}
               </tr>
@@ -396,11 +418,11 @@ function IncidentPanel({ canEdit }) {
   )
 }
 
-function SecurityRegistries({ user }) {
+function SecurityRegistries({ user, registry, refreshKey = 0 }) {
   const views = [
     { id: 'risks', label: 'Matriz de riesgos', ...ACCESS.risks },
     { id: 'incidents', label: 'Registro de incidentes', ...ACCESS.incidents },
-  ].filter((entry) => hasAnyPermission(user, entry.view))
+  ].filter((entry) => (!registry || entry.id === registry) && hasAnyPermission(user, entry.view))
   const [selected, setSelected] = useState('risks')
 
   if (!views.length) {
@@ -411,12 +433,12 @@ function SecurityRegistries({ user }) {
 
   return (
     <div className="sr-root">
-      <div className="sr-switch" role="tablist" aria-label="Registros">
+      {views.length > 1 ? <div className="sr-switch" role="tablist" aria-label="Registros">
         {views.map((entry) => (
           <button key={entry.id} type="button" role="tab" aria-selected={active.id === entry.id} className={active.id === entry.id ? 'is-active' : ''} onClick={() => setSelected(entry.id)}>{entry.label}</button>
         ))}
-      </div>
-      {active.id === 'risks' ? <RiskPanel canEdit={canEdit} /> : <IncidentPanel canEdit={canEdit} />}
+      </div> : null}
+      {active.id === 'risks' ? <RiskPanel canEdit={canEdit} refreshKey={refreshKey} /> : <IncidentPanel canEdit={canEdit} refreshKey={refreshKey} />}
     </div>
   )
 }

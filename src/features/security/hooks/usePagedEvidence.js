@@ -45,6 +45,10 @@ export default function usePagedEvidence(fetchPage, { enabled = true, refreshKey
     setFilters((current) => ({ ...current, [key]: value, page: key === 'page' ? value : 1 }))
   }
   const retry = () => { setError(''); setAttempt((value) => value + 1) }
-  return { filters, data, error, lastSuccess, update, retry,
+  const clearFilters = () => {
+    setError('')
+    setFilters((current) => ({ ...current, page: 1, query: '', status: '', action: '', date_from: '', date_to: '' }))
+  }
+  return { filters, data, error, lastSuccess, update, retry, clearFilters,
     loading: !error && loadedRequest !== requestKey, hasData: data !== null }
 }

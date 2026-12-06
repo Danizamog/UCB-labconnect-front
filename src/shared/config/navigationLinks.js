@@ -26,7 +26,6 @@ export const NAVIGATION_LINKS = [
   { id: 'ia_predicciones', label: 'Predicciones', icon: 'ia_predicciones', path: '/app/admin/predicciones', requiredAnyPermission: ['consultar_estadisticas'] },
   { id: 'tutorials_manage', label: 'Tutorias docentes', icon: 'tutorials_manage', path: '/app/tutorias/publicar', requiredAnyPermission: TUTORIAL_PERMISSIONS },
   { id: 'mis_clases', label: 'Mis clases', icon: 'mis_clases', path: '/app/docente/clases', requiredAnyPermission: ['gestionar_clases_propias', 'solicitar_recursos_clase'] },
-  { id: 'directory', label: 'Directorio institucional', icon: 'profiles', path: '/app/directorio', requiredAnyPermission: ['consultar_directorio_operativo'] },
   { id: 'profiles', label: 'Cuentas de usuarios', icon: 'profiles', path: '/app/admin/perfiles', requiredAnyPermission: USER_ACCOUNT_PERMISSIONS },
   { id: 'roles', label: 'Roles y permisos', icon: 'roles', path: '/app/admin/roles', requiredAnyPermission: ['consultar_roles', 'gestionar_roles', 'asignar_roles', 'revisar_accesos_rbac'] },
   { id: 'penalties', label: 'Sanciones y bloqueos', icon: 'penalties', path: '/app/admin/penalizaciones', requiredAnyPermission: ['gestionar_penalizaciones'] },

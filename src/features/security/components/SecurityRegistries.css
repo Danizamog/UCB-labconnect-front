@@ -35,12 +35,21 @@
   gap: 14px;
 }
 
-.sr-title {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 800;
-  color: var(--ucb-blue, #0f4c81);
-  letter-spacing: 0.03em;
+.sr-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sr-toolbar h3 {
+  margin: 7px 0 0;
+  font-size: 1rem;
+}
+
+.sr-toolbar .sr-actions {
+  margin-left: auto;
 }
 
 .sr-form {
@@ -62,6 +71,7 @@
 .sr-form label {
   display: grid;
   gap: 6px;
+  min-width: 0;
   font-size: 0.84rem;
   font-weight: 700;
   color: var(--ucb-gray-900, #0f172a);
@@ -69,6 +79,7 @@
 
 .sr-form input,
 .sr-form select {
+  min-width: 0;
   min-height: 40px;
   padding: 0 10px;
   border: 1.5px solid var(--ucb-gray-200, #dbe3ec);
@@ -140,7 +151,6 @@
 }
 
 .sr-classification {
-  width: fit-content;
   border-collapse: collapse;
   font-size: 0.85rem;
 }
@@ -173,55 +183,30 @@
   overflow-x: auto;
 }
 
-.sr-panel .security-table {
-  min-width: 1500px;
-}
-
-.sr-panel .security-table th,
 .sr-panel .security-table td {
-  padding: 10px 12px;
-  vertical-align: top;
-  white-space: normal;
-  word-break: normal;
-  overflow-wrap: normal;
-}
-
-.sr-panel .security-table th {
-  white-space: nowrap;
-}
-
-.sr-panel .security-table td:nth-child(n+2):not(:last-child) {
-  min-width: 120px;
-}
-
-.sr-panel .security-table td:nth-child(3),
-.sr-panel .security-table td:nth-child(9) {
-  min-width: 260px;
-}
-
-.sr-panel .sr-row-actions {
-  min-width: 96px;
-}
-
-.security-remediation .security-table {
-  min-width: 980px;
-}
-
-.security-remediation .security-table th,
-.security-remediation .security-table td {
-  white-space: normal;
   vertical-align: top;
 }
 
-.sr-panel .security-table,
-.security-remediation .security-table {
-  table-layout: auto;
+.sr-panel .security-table td:first-child {
+  width: 32%;
 }
 
-.sr-panel .security-table th,
-.security-remediation .security-table th {
-  width: auto;
+.sr-record-details summary {
+  width: fit-content;
+  padding: 6px 8px;
+  border: 1px solid #bcccdc;
+  border-radius: 7px;
+  color: #244b71;
+  font-size: .8125rem;
+  font-weight: 650;
+  cursor: pointer;
 }
+
+.sr-record-details dl { min-width: 135px; margin: 8px 0 0; }
+.sr-record-details dt { font-weight: 700; }
+.sr-record-details dd { margin: 2px 0 8px; }
+.sr-matrix-details { max-width: 100%; overflow: auto; }
+.sr-matrix-details table { margin-top: 8px; }
 
 .sr-status {
   margin: 0;
